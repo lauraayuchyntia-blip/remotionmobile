@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script type="importmap">__IMPORTMAP__</script>
+</head>
+<body style="margin:0;background:#000">
+<script type="module">
+const A = window.Android;
+const params = new URLSearchParams(location.search);
+const fail = (e) => A.error(String((e && e.stack) || e));
+window.addEventListener('unhandledrejection', (ev) => fail(ev.reason));
+window.addEventListener('error', (ev) => fail(ev.error || ev.message));
+
+try {
+  const { renderMediaOnWeb, canRenderMediaOnWeb } = await import('@remotion/web-renderer');
+  const mod = await import('/project/project.js');
+  const comp = mod.composition;
+  if (!comp) throw new Error('project.js harus meng-export "composition"');
+  const inputProps = mod.inputProps || {};
+  const scale = Number(params.get('scale') || 1);
+  const quality = params.get('q') || 'high';
+
+  const check = await canRenderMediaOnWeb({
+    container: 'mp4', videoCodec: 'h264',
+    width: comp.width, height: comp.height, scale,
+  });
+  if (!check.canRender) {
+    throw new Error('WebView tidak bisa encode: ' + JSON.stringify(check.issues));
+  }
+
+  const { getBlob } = await renderMediaOnWeb({
+    composition: comp,
+    inputProps,
+    container: 'mp4',
+    videoCodec: 'h264',
+    videoBitrate: quality,
+    scale,
+    onProgress: (p) => {
+      const f = p.encodedFrames ?? p.renderedFrames ?? 0;
+      A.progress(Math.min(1, f / comp.durationInFrames));
+    },
+  });
+
+  const blob = await getBlob();
+  const CH = 3 * 256 * 1024; // kelipatan 3 supaya base64 tidak terpotong
+  for (let o = 0; o < blob.size; o += CH) {
+    const b64 = await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(String(r.result).split(',')[1]);
+      r.onerror = rej;
+      r.readAsDataURL(blob.slice(o, o + CH));
+    });
+    A.chunk(b64);
+  }
+  A.done();
+} catch (e) { fail(e); }
+</script>
+</body>
+</html>
