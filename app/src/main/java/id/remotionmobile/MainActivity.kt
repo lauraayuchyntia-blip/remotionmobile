@@ -74,18 +74,19 @@ fun RenderTab(st: AppState) {
             enabled = !st.rendering
         ) { Text(if (st.projectReady) "Ganti proyek (.zip)" else "Pilih proyek (.zip)") }
 
-        Text("Kualitas")
+        Text("Resolusi")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("low", "medium", "high", "very-high").forEach { q ->
-                FilterChip(st.quality == q, { st.quality = q }, { Text(q) })
+            listOf(0.5f to "50%", 0.75f to "75%", 1f to "100% (asli)").forEach { (v, label) ->
+                FilterChip(st.scale == v, { st.scale = v }, { Text(label) })
             }
         }
-        Text("Skala")
+        Text("Bitrate")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(0.5f, 0.75f, 1f).forEach { s ->
-                FilterChip(st.scale == s, { st.scale = s }, { Text("${s}x") })
+            listOf(2, 4, 8, 12).forEach { mb ->
+                FilterChip(st.bitrate == mb, { st.bitrate = mb }, { Text("$mb Mbps") })
             }
         }
+        Text("FPS: ikut proyek", style = MaterialTheme.typography.bodySmall)
         Button(onClick = { st.startRender(scope) }, enabled = !st.rendering && st.projectReady) { Text("Render") }
         if (st.rendering) LinearProgressIndicator(progress = { st.progress }, modifier = Modifier.fillMaxWidth())
         Text(st.status)
