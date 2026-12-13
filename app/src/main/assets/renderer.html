@@ -14,8 +14,10 @@ window.addEventListener('unhandledrejection', (ev) => fail(ev.reason));
 window.addEventListener('error', (ev) => fail(ev.error || ev.message));
 
 try {
-  const { renderMediaOnWeb, canRenderMediaOnWeb } = await import('@remotion/web-renderer');
   const mod = await import('/project/project.js');
+  // Mode standalone: project.js sudah membawa web-renderer sendiri. Kalau tidak, pakai ekstensi.
+  const wr = (mod.renderMediaOnWeb && mod.canRenderMediaOnWeb) ? mod : await import('@remotion/web-renderer');
+  const { renderMediaOnWeb, canRenderMediaOnWeb } = wr;
   const comp = mod.composition;
   if (!comp) throw new Error('project.js harus meng-export "composition"');
   const inputProps = mod.inputProps || {};
@@ -38,8 +40,10 @@ try {
     videoBitrate: quality,
     scale,
     onProgress: (p) => {
-      const f = p.encodedFrames ?? p.renderedFrames ?? 0;
-      A.progress(Math.min(1, f / comp.durationInFrames));
+      const v = typeof p.progress === 'number'
+        ? p.progress
+        : (p.encodedFrames ?? p.renderedFrames ?? 0) / comp.durationInFrames;
+      A.progress(Math.max(0, Math.min(1, v)));
     },
   });
 

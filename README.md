@@ -9,3 +9,11 @@
 
 Aset (gambar/video/audio): taruh di dalam zip, acu dengan path `/project/<file>`.
 Debug: chrome://inspect di komputer (WebView debugging aktif), log tag `RemotionWeb`.
+
+## Dua mode proyek
+- **Ekstensi** (`npm run build` -> project.zip): paket diambil dari tab Ekstensi.
+- **Standalone** (`npm run build:full` -> project-full.zip): semua sudah ada di project.js,
+  tidak butuh ekstensi sama sekali. Paling stabil. Butuh `src/standalone.tsx` (ada di template).
+
+Catatan web-renderer: pakai `Audio`/`Video` dari `@remotion/media`, bukan dari `remotion`.
+Filter SVG `url(#..)` hanya mendukung feColorMatrix, feGaussianBlur, feOffset.

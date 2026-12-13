@@ -65,7 +65,10 @@ class AppState(private val ctx: Context) {
         @JavascriptInterface fun progress(p: Float) = main.post { progress = p; status = "Merender ${(p * 100).toInt()}%" }
         @JavascriptInterface fun chunk(b64: String) { out?.write(Base64.decode(b64, Base64.DEFAULT)) }
         @JavascriptInterface fun done() { out?.close(); out = null; saveToGallery() }
-        @JavascriptInterface fun error(m: String) = main.post { out?.close(); out = null; rendering = false; status = "Gagal: $m" }
+        @JavascriptInterface fun error(m: String) = main.post {
+            out?.close(); out = null; rendering = false
+            status = "Gagal: $m" + if (warn.isNotEmpty()) "\n\nSpesifier belum terpetakan: $warn" else ""
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -102,18 +105,43 @@ class AppState(private val ctx: Context) {
         }
     }
 
-    fun startRender() {
-        val miss = listOf("react", "react-dom", "remotion", "@remotion/web-renderer").filter { !mgr.isInstalled(it) }
-        if (miss.isNotEmpty()) { status = "Pasang dulu di tab Ekstensi: ${miss.joinToString()}"; return }
-        if (!projectReady) { status = "Pilih proyek dulu."; return }
-        pendingMap = mgr.importMap()
-        if (mgr.lastBad.isNotEmpty()) {
-            status = "Ekstensi rusak (hash tidak cocok), unduh ulang: ${mgr.lastBad.joinToString()}"; return
+    private fun isStandalone(): Boolean = runCatching {
+        File(projectDir, "project.js").inputStream().use {
+            val b = ByteArray(200)
+            val n = it.read(b)
+            String(b, 0, maxOf(n, 0)).contains("REMOTION_MOBILE_STANDALONE")
         }
-        rendering = true; progress = 0f; status = "Memulai…"
-        out?.close(); out = FileOutputStream(outFile)
-        web.clearCache(true)
-        web.loadUrl("$ORIGIN/app/renderer.html?q=$quality&scale=$scale")
+    }.getOrDefault(false)
+
+    @Volatile private var warn = ""
+
+    fun startRender(scope: CoroutineScope) {
+        if (!projectReady) { status = "Pilih proyek dulu."; return }
+        val standalone = isStandalone()
+        if (!standalone) {
+            val miss = listOf("react", "react-dom", "remotion", "@remotion/web-renderer").filter { !mgr.isInstalled(it) }
+            if (miss.isNotEmpty()) { status = "Pasang dulu di tab Ekstensi: ${miss.joinToString()}"; return }
+        }
+        rendering = true; progress = 0f; status = "Memeriksa ekstensi…"
+        scope.launch {
+            warn = ""
+            if (standalone) {
+                pendingMap = "{\"imports\":{}}"
+            } else {
+                val left = try { mgr.heal() } catch (t: Throwable) { emptyList<String>() }
+                warn = left.joinToString()
+                pendingMap = mgr.importMap()
+                if (mgr.lastBad.isNotEmpty()) {
+                    rendering = false
+                    status = "Ekstensi rusak (hash tidak cocok), unduh ulang: ${mgr.lastBad.joinToString()}"
+                    return@launch
+                }
+            }
+            status = "Memulai…"
+            out?.close(); out = FileOutputStream(outFile)
+            web.clearCache(true)
+            web.loadUrl("$ORIGIN/app/renderer.html?q=$quality&scale=$scale")
+        }
     }
 
     private fun saveToGallery() {

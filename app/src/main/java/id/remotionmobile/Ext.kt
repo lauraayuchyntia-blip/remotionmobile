@@ -59,7 +59,6 @@ val CATALOG = listOf(
     rm("preload", "Preload aset"),
     rm("media-parser", "Parser metadata media"),
     rm("captions", "Util caption (tanpa Whisper)"),
-    rm("animated-emoji", "Emoji animasi"),
     rm("webcodecs", "Konversi media via WebCodecs"),
 )
 
@@ -123,6 +122,44 @@ object Registry {
 // from "/x", import "/x", import("/x"): semua impor absolut esm.sh
 private val IMPORT = Regex("""((?:from|import)\s*\(?\s*)["'](/[^"']+)["']""")
 
+private val BARE = Regex("""(?:from|import)\s*\(?\s*["']([^"'/.][^"']*)["']""")
+
+private class Crawler(
+    val dir: File,
+    val base: String,
+    val prefix: String,
+    val files: JSONObject,
+    val onFile: (Int) -> Unit = {},
+) {
+    val names = HashMap<String, String>()
+
+    fun load(path: String): String {
+        names[path]?.let { return it }
+        if (names.size >= 400) throw IOException("Graf modul terlalu besar")
+        val name = "$prefix${names.size}.js"
+        names[path] = name // dicatat sebelum rekursi supaya impor melingkar aman
+        val body = get(ESM + path.removePrefix("/"))
+        val out = IMPORT.replace(body) { m ->
+            m.groupValues[1] + "\"" + base + load(m.groupValues[2]) + "\""
+        }
+        val f = File(dir, name)
+        f.writeText(out)
+        files.put(name, sha256(f))
+        onFile(names.size)
+        return name
+    }
+}
+
+// Paket LIB (CJS) harus menjadikan dirinya external untuk sub-path, supaya tidak ada salinan ganda.
+// Paket REMOTION (ESM dengan chunk) tidak boleh: bundle-nya akan menunjuk ke file chunk internal.
+private fun externalsFor(e: Ext, sub: String): String =
+    (if (sub.isNotEmpty() && e.kind == Kind.LIB) listOf(e.id) + e.needs else e.needs).joinToString(",")
+
+private fun entryPath(e: Ext, version: String, sub: String): String {
+    val ex = externalsFor(e, sub)
+    return "/${e.id}@$version$sub?bundle&target=es2022" + if (ex.isNotEmpty()) "&external=$ex" else ""
+}
+
 class ExtensionManager(ctx: Context) {
     val root = File(ctx.filesDir, "extensions").apply { mkdirs() }
     private val prefs = ctx.getSharedPreferences("ext", Context.MODE_PRIVATE)
@@ -145,43 +182,20 @@ class ExtensionManager(ctx: Context) {
     fun remove(id: String) { dir(id).deleteRecursively() }
 
     /**
-     * Unduh satu paket pada versi tertentu beserta SELURUH graf modulnya (rekursif),
-     * tulis ulang semua impor absolut ke file lokal, lalu simpan hash SHA-256 tiap file.
-     * Paket yang jadi singleton (react, remotion, three, ...) dibiarkan sebagai bare import
-     * dan diselesaikan lewat import map, jadi hanya ada satu instance di runtime.
+     * Unduh satu paket pada versi tertentu beserta seluruh graf modulnya, tulis ulang semua impor
+     * absolut ke file lokal, dan simpan hash SHA-256 tiap file. Paket singleton (react, remotion,
+     * three, ...) dibiarkan sebagai bare import dan diselesaikan lewat import map.
      */
     suspend fun download(e: Ext, version: String, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
         val tmp = File(root, folder(e.id) + ".tmp").apply { deleteRecursively(); mkdirs() }
         try {
-            val base = "$ORIGIN/ext/${folder(e.id)}/"
-            val names = HashMap<String, String>()
             val files = JSONObject()
             val entries = JSONObject()
-
-            fun load(path: String): String {
-                names[path]?.let { return it }
-                if (names.size >= 400) throw IOException("Graf modul terlalu besar")
-                val name = "m${names.size}.js"
-                names[path] = name // dicatat sebelum rekursi supaya impor melingkar aman
-                val body = get(ESM + path.removePrefix("/"))
-                val out = IMPORT.replace(body) { m ->
-                    m.groupValues[1] + "\"" + base + load(m.groupValues[2]) + "\""
-                }
-                val f = File(tmp, name)
-                f.writeText(out)
-                files.put(name, sha256(f))
-                onProgress(minOf(0.95f, names.size / 30f))
-                return name
-            }
-
+            val cr = Crawler(tmp, "$ORIGIN/ext/${folder(e.id)}/", "m", files) { n -> onProgress(minOf(0.95f, n / 30f)) }
             // Sub-path pertama wajib. Sisanya opsional: kalau gagal diunduh, dilewati.
             for ((i, sub) in e.subpaths.withIndex()) {
-                // Sub-path (react-dom/client, react/jsx-runtime, ...) harus menjadikan paket induknya
-                // external juga, kalau tidak bundle-nya memuat salinan sendiri (instance ganda).
-                val ex = (if (sub.isEmpty()) e.needs else listOf(e.id) + e.needs).joinToString(",")
-                val q = "?bundle&target=es2022" + if (ex.isNotEmpty()) "&external=$ex" else ""
                 try {
-                    entries.put(e.id + sub, load("/${e.id}@$version$sub$q"))
+                    entries.put(e.id + sub, cr.load(entryPath(e, version, sub)))
                 } catch (t: Throwable) {
                     if (i == 0) throw t
                 }
@@ -196,6 +210,52 @@ class ExtensionManager(ctx: Context) {
             tmp.deleteRecursively()
             throw t
         }
+    }
+
+    /** Spesifier bare yang dipakai file-file ekstensi. */
+    private fun scanBare(): Set<String> {
+        val found = LinkedHashSet<String>()
+        for (e in CATALOG) {
+            if (!isInstalled(e.id)) continue
+            dir(e.id).listFiles { f -> f.name.endsWith(".js") }?.forEach { f ->
+                for (m in BARE.findAll(f.readText())) {
+                    val s = m.groupValues[1]
+                    if (!s.contains(':')) found += s
+                }
+            }
+        }
+        return found
+    }
+
+    private fun mappedKeys(): Set<String> =
+        JSONObject(importMap()).getJSONObject("imports").keys().asSequence().toSet()
+
+    private fun addEntry(e: Ext, sub: String) {
+        val d = dir(e.id)
+        val m = JSONObject(manifest(e.id).readText())
+        val files = m.getJSONObject("files")
+        val entries = m.getJSONObject("entries")
+        val cr = Crawler(d, "$ORIGIN/ext/${folder(e.id)}/", "h${files.length()}_", files)
+        entries.put(e.id + sub, cr.load(entryPath(e, m.getString("version"), sub)))
+        manifest(e.id).writeText(m.toString())
+    }
+
+    /**
+     * Cari spesifier bare yang dipakai ekstensi tapi belum ada di import map. Kalau itu sub-path dari
+     * paket terpasang (misal remotion/no-react), unduh otomatis. Mengembalikan yang tetap tak terpetakan.
+     */
+    suspend fun heal(): List<String> = withContext(Dispatchers.IO) {
+        val failed = HashSet<String>()
+        for (round in 0 until 3) {
+            val need = scanBare() - mappedKeys() - failed
+            if (need.isEmpty()) break
+            for (s in need) {
+                val owner = CATALOG.firstOrNull { isInstalled(it.id) && s.startsWith(it.id + "/") }
+                if (owner == null) { failed += s; continue }
+                try { addEntry(owner, s.removePrefix(owner.id)) } catch (t: Throwable) { failed += s }
+            }
+        }
+        (scanBare() - mappedKeys()).toList()
     }
 
     /** Import map. Ekstensi yang file-nya berubah (hash tak cocok) tidak dimuat dan masuk lastBad. */

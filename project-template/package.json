@@ -2,8 +2,19 @@
   "name": "my-remotion-mobile-project",
   "private": true,
   "scripts": {
-    "build": "esbuild src/index.tsx --bundle --format=esm --jsx=automatic --outfile=dist/project.js --external:react --external:react/jsx-runtime --external:react-dom --external:remotion --external:@remotion/* --external:three --external:@react-three/fiber --external:lottie-web --external:@rive-app/canvas && cd dist && zip -r ../project.zip ."
+    "build": "esbuild src/index.tsx --bundle --format=esm --jsx=automatic --outfile=dist/project.js --external:react --external:react/jsx-runtime --external:react-dom --external:remotion --external:@remotion/* --external:three --external:@react-three/fiber --external:lottie-web --external:@rive-app/canvas && cd dist && zip -r ../project.zip .",
+    "build:full": "esbuild src/standalone.tsx --bundle --format=esm --platform=browser --target=es2022 --jsx=automatic --define:process.env.NODE_ENV=\\\"production\\\" --loader:.mp3=dataurl --loader:.woff2=dataurl --loader:.png=dataurl --loader:.jpg=dataurl --banner:js=\"/*REMOTION_MOBILE_STANDALONE*/\" --outfile=dist-full/project.js && cd dist-full && zip -r ../project-full.zip ."
   },
-  "dependencies": { "react": "18.3.1", "react-dom": "18.3.1", "remotion": "SAMAKAN-DENGAN-VERSI-DI-APP" },
-  "devDependencies": { "esbuild": "^0.24.0", "typescript": "^5.6.0", "@types/react": "^18.3.0" }
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "SAMAKAN-DENGAN-VERSI-DI-APP",
+    "@remotion/web-renderer": "SAMAKAN-DENGAN-VERSI-DI-APP",
+    "@remotion/media": "SAMAKAN-DENGAN-VERSI-DI-APP"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.0",
+    "@types/react": "^18.3.0"
+  }
 }

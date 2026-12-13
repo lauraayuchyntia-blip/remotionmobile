@@ -86,7 +86,7 @@ fun RenderTab(st: AppState) {
                 FilterChip(st.scale == s, { st.scale = s }, { Text("${s}x") })
             }
         }
-        Button(onClick = { st.startRender() }, enabled = !st.rendering && st.projectReady) { Text("Render") }
+        Button(onClick = { st.startRender(scope) }, enabled = !st.rendering && st.projectReady) { Text("Render") }
         if (st.rendering) LinearProgressIndicator(progress = { st.progress }, modifier = Modifier.fillMaxWidth())
         Text(st.status)
     }

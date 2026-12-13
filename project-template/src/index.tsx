@@ -1,4 +1,6 @@
 import {AbsoluteFill, interpolate, useCurrentFrame} from 'remotion';
+// Audio/Video: pakai versi @remotion/media (yang dari 'remotion' tidak didukung web-renderer)
+// import {Audio} from '@remotion/media';
 
 const MyVideo = () => {
   const f = useCurrentFrame();
