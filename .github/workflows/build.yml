@@ -21,7 +21,9 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
+      # SDK sudah ada di runner. Terima lisensi saja, gagal pun tidak masalah.
+      - name: Terima lisensi Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       # Pakai Gradle langsung, jadi tidak perlu gradlew / gradle-wrapper.jar
       - uses: gradle/actions/setup-gradle@v4
