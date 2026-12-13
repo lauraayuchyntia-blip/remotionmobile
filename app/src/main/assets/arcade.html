@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Arcade Live</title>
+<link rel="stylesheet" href="arcade.css">
+</head>
+<body>
+<div id="stage">
+  <section id="menu">
+    <h1>ARCADE <span>LIVE</span></h1>
+    <label>Siaran di
+      <select id="platform"><option value="yt">YouTube Live</option><option value="tt">TikTok Live</option></select>
+    </label>
+    <input id="user" type="text" autocapitalize="off" autocomplete="off" spellcheck="false">
+    <label>Jeda !req per orang
+      <select id="cooldown">
+        <option value="5">5 menit</option><option value="10">10 menit</option><option value="30">30 menit</option>
+        <option value="60">1 jam</option><option value="180">3 jam</option>
+      </select>
+    </label>
+    <label>Maksimal lagu per babak
+      <select id="capacity"><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option></select>
+    </label>
+    <button class="game" data-game="song">🎵 Balap Lagu<small>!req judul - artis</small></button>
+    <button class="game" data-game="play">🔴 Balap Bola<small>!play</small></button>
+    <button class="game" data-game="tug">🪢 Tarik Tambang<small>a / b, like, gift</small></button>
+    <label class="check"><input type="checkbox" id="test"> Mode tes (bot, tanpa live)</label>
+    <div id="menuMsg"></div>
+    <a href="index.html">← Tebak Kata</a>
+  </section>
+
+  <section id="play" hidden>
+    <canvas id="cv"></canvas>
+    <header>
+      <b id="title"></b>
+      <span id="status" class="pill"></span>
+    </header>
+    <div id="feed"></div>
+    <ol id="top"></ol>
+    <div id="now" hidden><img id="nowArt" alt=""><div><b id="nowTitle"></b><small id="nowArtist"></small></div></div>
+    <div id="lobby"></div>
+    <div id="toast"></div>
+    <div id="bots" hidden>
+      <button id="botOne">+1 bot</button>
+      <button id="botMany">+10 bot</button>
+      <button id="botGo">Mulai sekarang</button>
+    </div>
+  </section>
+
+  <div id="settings" hidden>
+    <b>Pengaturan</b>
+    <button id="sSound"></button>
+    <button id="sSkip">Mulai / lewati sekarang</button>
+    <button id="sPage">Lihat halaman TikTok</button>
+    <button id="sReset">Reset leaderboard game ini</button>
+    <button id="sMenu">Menu game</button>
+    <button id="sClose">Tutup</button>
+  </div>
+</div>
+<script src="core.js"></script>
+<script src="arcade-core.js"></script>
+<script src="arcade.js"></script>
+</body>
+</html>

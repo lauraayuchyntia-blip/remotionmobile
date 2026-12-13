@@ -1,31 +1,47 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
 }
+
 android {
-    namespace = "id.remotionmobile"
-    compileSdk = 35
+    namespace = "com.tebakkata.live"
+    compileSdk = 34
+
     defaultConfig {
-        applicationId = "id.remotionmobile"
-        minSdk = 29
-        targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        applicationId = "com.tebakkata.live"
+        minSdk = 24
+        targetSdk = 34
+        versionCode = 6
+        versionName = "1.5"
     }
-    buildFeatures { compose = true }
+
+    // Keystore disimpan di repo supaya tanda tangan APK selalu sama.
+    // Jadi APK baru bisa menimpa yang lama tanpa uninstall (leaderboard aman).
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("keystore/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
 }
+
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2024.09.03"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-core")
-    implementation("androidx.activity:activity-compose:1.9.2")
-    implementation("androidx.webkit:webkit:1.12.1")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Satu-satunya dependency: menyuntikkan hook ke halaman TikTok sebelum script-nya jalan.
+    implementation("androidx.webkit:webkit:1.11.0")
 }
