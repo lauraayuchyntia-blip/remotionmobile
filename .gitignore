@@ -3,3 +3,6 @@ build/
 local.properties
 .idea/
 *.iml
+project-template/node_modules/
+project-template/dist/
+project-template/project.zip
