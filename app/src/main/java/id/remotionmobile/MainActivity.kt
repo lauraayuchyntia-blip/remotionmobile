@@ -1,6 +1,7 @@
 package id.remotionmobile
 
 import android.os.Bundle
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
@@ -20,7 +21,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
@@ -31,14 +31,19 @@ class MainActivity : ComponentActivity() {
         val st = AppState(applicationContext)
         val web = WebView(this)
         st.setup(web)
-        setContent { MaterialTheme(colorScheme = darkColorScheme()) { App(st, web) } }
+        setContent { MaterialTheme(colorScheme = darkColorScheme()) { App(st) } }
+        // WebView renderer ditempel di luar Compose (1x1 px), supaya tidak menutupi UI
+        addContentView(web, ViewGroup.LayoutParams(1, 1))
     }
 }
 
 @Composable
-fun App(st: AppState, web: WebView) {
+fun App(st: AppState) {
     var tab by remember { mutableIntStateOf(0) }
-    Scaffold(bottomBar = {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        bottomBar = {
         NavigationBar {
             NavigationBarItem(tab == 0, { tab = 0 }, { Icon(Icons.Filled.PlayArrow, null) }, label = { Text("Render") })
             NavigationBarItem(tab == 1, { tab = 1 }, { Icon(Icons.Filled.Add, null) }, label = { Text("Ekstensi") })
@@ -46,8 +51,6 @@ fun App(st: AppState, web: WebView) {
     }) { pad ->
         Box(Modifier.padding(pad).fillMaxSize()) {
             if (tab == 0) RenderTab(st) else ExtTab(st)
-            // WebView harus selalu ter-attach supaya render tidak berhenti saat pindah tab
-            AndroidView(factory = { web }, modifier = Modifier.size(1.dp))
         }
         VersionDialog(st)
     }
