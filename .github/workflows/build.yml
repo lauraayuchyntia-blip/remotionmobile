@@ -21,8 +21,6 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
-
       # Pakai Gradle langsung, jadi tidak perlu gradlew / gradle-wrapper.jar
       - uses: gradle/actions/setup-gradle@v4
         with:
