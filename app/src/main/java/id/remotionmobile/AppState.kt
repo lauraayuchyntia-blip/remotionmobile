@@ -43,7 +43,7 @@ class AppState(private val ctx: Context) {
     var progress by mutableFloatStateOf(0f)
     var rendering by mutableStateOf(false)
     var projectReady by mutableStateOf(File(projectDir, "project.js").exists())
-    var quality by mutableStateOf("high")
+    var bitrate by mutableIntStateOf(8) // Mbps
     var scale by mutableFloatStateOf(1f)
 
     var installed by mutableStateOf(mgr.installedVersions())      // id -> versi
@@ -62,7 +62,12 @@ class AppState(private val ctx: Context) {
     // ---------- Render ----------
 
     inner class Bridge {
-        @JavascriptInterface fun progress(p: Float) = main.post { progress = p; status = "Merender ${(p * 100).toInt()}%" }
+        @JavascriptInterface fun info(t: String) { infoLine = t }
+        @JavascriptInterface fun progress(p: Float) = main.post {
+            progress = p
+            val pct = "Merender ${(p * 100).toInt()}%"
+            status = if (infoLine.isEmpty()) pct else "$infoLine\n$pct"
+        }
         @JavascriptInterface fun chunk(b64: String) { out?.write(Base64.decode(b64, Base64.DEFAULT)) }
         @JavascriptInterface fun done() { out?.close(); out = null; saveToGallery() }
         @JavascriptInterface fun error(m: String) = main.post {
@@ -114,6 +119,7 @@ class AppState(private val ctx: Context) {
     }.getOrDefault(false)
 
     @Volatile private var warn = ""
+    @Volatile private var infoLine = ""
 
     fun startRender(scope: CoroutineScope) {
         if (!projectReady) { status = "Pilih proyek dulu."; return }
@@ -124,7 +130,7 @@ class AppState(private val ctx: Context) {
         }
         rendering = true; progress = 0f; status = "Memeriksa ekstensi…"
         scope.launch {
-            warn = ""
+            warn = ""; infoLine = ""
             if (standalone) {
                 pendingMap = "{\"imports\":{}}"
             } else {
@@ -140,7 +146,7 @@ class AppState(private val ctx: Context) {
             status = "Memulai…"
             out?.close(); out = FileOutputStream(outFile)
             web.clearCache(true)
-            web.loadUrl("$ORIGIN/app/renderer.html?q=$quality&scale=$scale")
+            web.loadUrl("$ORIGIN/app/renderer.html?br=${bitrate * 1_000_000}&scale=$scale")
         }
     }
 
