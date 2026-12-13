@@ -153,7 +153,6 @@ class ExtensionManager(ctx: Context) {
     suspend fun download(e: Ext, version: String, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
         val tmp = File(root, folder(e.id) + ".tmp").apply { deleteRecursively(); mkdirs() }
         try {
-            val externals = e.needs.joinToString(",")
             val base = "$ORIGIN/ext/${folder(e.id)}/"
             val names = HashMap<String, String>()
             val files = JSONObject()
@@ -177,7 +176,10 @@ class ExtensionManager(ctx: Context) {
 
             // Sub-path pertama wajib. Sisanya opsional: kalau gagal diunduh, dilewati.
             for ((i, sub) in e.subpaths.withIndex()) {
-                val q = "?bundle&target=es2022" + if (externals.isNotEmpty()) "&external=$externals" else ""
+                // Sub-path (react-dom/client, react/jsx-runtime, ...) harus menjadikan paket induknya
+                // external juga, kalau tidak bundle-nya memuat salinan sendiri (instance ganda).
+                val ex = (if (sub.isEmpty()) e.needs else listOf(e.id) + e.needs).joinToString(",")
+                val q = "?bundle&target=es2022" + if (ex.isNotEmpty()) "&external=$ex" else ""
                 try {
                     entries.put(e.id + sub, load("/${e.id}@$version$sub$q"))
                 } catch (t: Throwable) {
