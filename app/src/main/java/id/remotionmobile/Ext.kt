@@ -93,7 +93,7 @@ object Registry {
         JSONObject(get("https://registry.npmjs.org/-/package/${enc(pkg)}/dist-tags")).getString("latest")
 
     fun versions(pkg: String): List<String> {
-        val all = try { viaJsDelivr(pkg) } catch (_: Throwable) { viaRegistry(pkg) }
+        val all = try { viaJsDelivr(pkg) } catch (t: Throwable) { viaRegistry(pkg) }
         return all.filter { !it.contains('-') }.sortedWith(SEMVER).reversed().take(40)
     }
 
