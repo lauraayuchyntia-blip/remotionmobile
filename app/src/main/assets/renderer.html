@@ -22,7 +22,7 @@ try {
   if (!comp) throw new Error('project.js harus meng-export "composition"');
   const inputProps = mod.inputProps || {};
   const scale = Number(params.get('scale') || 1);
-  const quality = params.get('q') || 'high';
+  const bitrate = Number(params.get('br') || 8000000);
 
   const check = await canRenderMediaOnWeb({
     container: 'mp4', videoCodec: 'h264',
@@ -32,13 +32,18 @@ try {
     throw new Error('WebView tidak bisa encode: ' + JSON.stringify(check.issues));
   }
 
+  A.info(Math.round(comp.width * scale) + '×' + Math.round(comp.height * scale) + ' · ' + comp.fps + ' fps · ' + (bitrate / 1e6) + ' Mbps');
+
   const { getBlob } = await renderMediaOnWeb({
     composition: comp,
     inputProps,
     container: 'mp4',
     videoCodec: 'h264',
-    videoBitrate: quality,
+    videoBitrate: bitrate,
     scale,
+    pageResponsiveness: 'disabled',           // jangan sering menjeda render demi "halaman responsif"
+    hardwareAcceleration: 'prefer-hardware',  // encoder GPU/hardware HP
+    mediaCacheSizeInBytes: 128 * 1024 * 1024, // default-nya separuh RAM kosong: terlalu besar di HP 4 GB
     onProgress: (p) => {
       const v = typeof p.progress === 'number'
         ? p.progress
