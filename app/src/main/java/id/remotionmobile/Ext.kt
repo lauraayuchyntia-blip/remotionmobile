@@ -33,9 +33,9 @@ private fun rm(n: String, desc: String, extra: List<String> = emptyList()) =
     Ext("@remotion/$n", "@remotion/$n", desc, Kind.REMOTION, "", BASE + extra)
 
 val CATALOG = listOf(
-    Ext("react", "React", "Wajib", Kind.LIB, "18.3.1", emptyList(), listOf("", "/jsx-runtime")),
+    Ext("react", "React", "Wajib", Kind.LIB, "18.3.1", emptyList(), listOf("", "/jsx-runtime", "/jsx-dev-runtime")),
     Ext("react-dom", "React DOM", "Wajib", Kind.LIB, "18.3.1", listOf("react"), listOf("", "/client")),
-    Ext("remotion", "Remotion", "Inti, wajib", Kind.REMOTION, "", listOf("react", "react-dom")),
+    Ext("remotion", "Remotion", "Inti, wajib", Kind.REMOTION, "", listOf("react", "react-dom"), listOf("", "/version", "/no-react")),
     rm("web-renderer", "Renderer di browser, wajib"),
     rm("media", "<Video> dan <Audio>"),
     Ext("three", "three", "Library 3D", Kind.LIB, "0.169.0"),
@@ -175,9 +175,14 @@ class ExtensionManager(ctx: Context) {
                 return name
             }
 
-            for (sub in e.subpaths) {
+            // Sub-path pertama wajib. Sisanya opsional: kalau gagal diunduh, dilewati.
+            for ((i, sub) in e.subpaths.withIndex()) {
                 val q = "?bundle&target=es2022" + if (externals.isNotEmpty()) "&external=$externals" else ""
-                entries.put(e.id + sub, load("/${e.id}@$version$sub$q"))
+                try {
+                    entries.put(e.id + sub, load("/${e.id}@$version$sub$q"))
+                } catch (t: Throwable) {
+                    if (i == 0) throw t
+                }
             }
             File(tmp, "manifest.json").writeText(
                 JSONObject().put("version", version).put("files", files).put("entries", entries).toString()
