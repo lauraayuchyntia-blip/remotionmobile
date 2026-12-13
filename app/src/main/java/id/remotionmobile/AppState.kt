@@ -184,7 +184,7 @@ class AppState(private val ctx: Context) {
 
     fun remove(e: Ext) { mgr.remove(e.id); installed = mgr.installedVersions() }
 
-    /** Pasang semua paket @remotion/* yang sudah terpasang ke satu versi. */
+    // Pasang ulang semua paket Remotion yang sudah terpasang ke satu versi.
     fun setRemotion(v: String, scope: CoroutineScope) {
         scope.launch {
             mgr.remotionVersion = v; remotionVersion = v
