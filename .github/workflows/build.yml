@@ -31,7 +31,10 @@ jobs:
           gradle-version: "8.9"
 
       - name: Build debug APK
-        run: gradle :app:assembleDebug --console=plain 2>&1 | tee build.log
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug --console=plain 2>&1 | tee build.log
 
       - name: Ringkas error Kotlin
         if: failure()
@@ -39,6 +42,13 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           grep -E "^e: |What went wrong" -A2 build.log | head -80 >> "$GITHUB_STEP_SUMMARY" || true
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Simpan log build
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
 
       - uses: actions/upload-artifact@v4
         with:
